@@ -77,7 +77,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;colo
  </div>
  <div class="status" id="status" aria-live="polite"></div>
 </section>
-<div class="footer">Deepstack Bounty Calculator · Values are saved on this device</div>
+<div class="footer">Deepstack Bounty Calculator · Version 3 · Values are saved on this device</div>
 </main>
 <script>
 const defaults={buyin:120,players:20,reserve:20,rounding:10,prizeShare:60,bountyShare:40};
@@ -102,11 +102,14 @@ function calculate(){
  const prize=net*v.prizeShare/100,bounty=net*v.bountyShare/100;
  $('total').textContent=money(total);$('yearend').textContent=money(yearend);$('distributable').textContent=money(total-yearend);$('prize').textContent=money(prize);$('bounty').textContent=money(bounty);
  let message=v.reserve>v.buyin?'Year-end contribution cannot exceed the buy-in.':(v.prizeShare+v.bountyShare!==100?'Prize and bounty shares should add up to 100%.':'');
- // Match the workbook: calculate and round tiers 2–10 first, then give tier 1 the remainder.
+ // Workbook formula: E4 = B10 - SUM(E5:E13). Calculate tiers 2–10 first.
  const amounts=Array(10).fill(0),increment=Math.max(1,v.rounding);
- for(let i=1;i<10;i++)amounts[i]=roundMultiple(bounty*tierShares[i]/100,increment);
- const lowerTierTotal=amounts.slice(1).reduce((a,b)=>a+b,0);
- amounts[0]=bounty-lowerTierTotal;
+ for(let i=1;i<10;i++){
+   const unroundedTier=bounty*(tierShares[i]/100);
+   amounts[i]=roundMultiple(unroundedTier,increment);
+ }
+ const tiers2to10=amounts.slice(1).reduce((sum,amount)=>sum+amount,0);
+ amounts[0]=Math.round((bounty-tiers2to10)*100)/100;
  if(amounts[0]<0)message+=(message?' ':'')+'The other nine tiers exceed the bounty pool; review the percentages or rounding.';
  const tbody=$('rows');tbody.innerHTML='';let pct=0,qty=0;
  for(let i=0;i<10;i++){
