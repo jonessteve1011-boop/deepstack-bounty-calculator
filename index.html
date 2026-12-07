@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101a2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Deepstack Bounty">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Deepstack Bounty Calculator</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131f32;--panel2:#1a2940;--line:#2a3a53;--muted:#a9b7ca;--text:#f5f7fb;--gold:#f0c66b;--green:#6fd3a1}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#14233a 0%,var(--bg) 42%);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 16px calc(28px + env(safe-area-inset-bottom))}
+main{max-width:680px;margin:auto}.top{padding:22px 4px 14px}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:2px;font-weight:800}.top h1{font-size:28px;line-height:1.1;margin:7px 0}.sub{color:var(--muted);font-size:13px}
+.card{background:rgba(19,31,50,.96);border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0;box-shadow:0 10px 30px #0002}
+h2{font-size:16px;margin:0 0 13px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}.field input{width:100%;min-width:0;background:#0c1728;color:var(--text);border:1px solid #354761;border-radius:11px;padding:12px;font-size:17px;font-weight:650;outline:none}.field input:focus{border-color:var(--gold)}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{background:var(--panel2);padding:13px;border-radius:13px}.metric span{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;font-size:21px;margin-top:4px;font-variant-numeric:tabular-nums}.metric.gold strong{color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:600;padding:8px 5px;border-bottom:1px solid var(--line)}td{padding:8px 5px;border-bottom:1px solid #26364d;font-variant-numeric:tabular-nums}td:last-child,th:last-child{text-align:right}.payout-input{width:68px;background:#0c1728;color:var(--text);border:1px solid #354761;border-radius:8px;padding:7px;text-align:right;font-size:14px}.pct-input{width:72px}.muted{color:var(--muted)}.totalrow td{font-weight:800;border-bottom:0;color:var(--gold)}
+.actions{display:flex;gap:9px;flex-wrap:wrap}.btn{border:1px solid #40536f;background:#1b2b43;color:var(--text);padding:11px 14px;border-radius:11px;font-weight:700;font-size:13px}.btn.primary{background:var(--gold);color:#172033;border-color:var(--gold)}.note{font-size:11px;color:var(--muted);margin-top:10px}.status{font-size:12px;color:var(--green);min-height:18px}.footer{text-align:center;color:#7f91aa;font-size:11px;padding:12px}
+@media(max-width:380px){body{padding-left:11px;padding-right:11px}.card{padding:14px}.metric strong{font-size:18px}}
+@media print{body{background:#fff;color:#111;padding:0}.card{background:#fff;border:1px solid #ccc;box-shadow:none;break-inside:avoid}.metric{background:#f2f4f7}.metric span,.sub,.muted,.note,.footer{color:#555}.field input,.payout-input{color:#111;background:#fff;border:0}.actions{display:none}.top .eyebrow{color:#76520b}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+ <div class="eyebrow">TOURNAMENT TOOLS</div>
+ <h1>Deepstack Bounty<br>Calculator</h1>
+ <div class="sub">Fast, clear tournament pool and bounty breakdown</div>
+</header>
+
+<section class="card">
+ <h2>Tournament settings</h2>
+ <div class="fields">
+  <div class="field"><label for="buyin">Buy-in per player ($)</label><input id="buyin" type="number" min="0" step="1" value="120"></div>
+  <div class="field"><label for="players">Number of players</label><input id="players" type="number" min="0" step="1" value="20"></div>
+  <div class="field"><label for="reserve">Year-end contribution / player ($)</label><input id="reserve" type="number" min="0" step="1" value="20"></div>
+  <div class="field"><label for="rounding">Bounty rounding ($)</label><input id="rounding" type="number" min="1" step="1" value="10"></div>
+  <div class="field"><label for="prizeShare">Prize pool share (%)</label><input id="prizeShare" type="number" min="0" max="100" step="1" value="60"></div>
+  <div class="field"><label for="bountyShare">Bounty pool share (%)</label><input id="bountyShare" type="number" min="0" max="100" step="1" value="40"></div>
+ </div>
+ <div class="note">The spreadsheet's original setup uses a $20 per-player year-end contribution, then splits the remaining buy-in amount 60% to prizes and 40% to bounties.</div>
+</section>
+
+<section class="card">
+ <h2>Pool summary</h2>
+ <div class="metrics">
+  <div class="metric"><span>Total collected</span><strong id="total">$2,400.00</strong></div>
+  <div class="metric"><span>Year-end fund</span><strong id="yearend">$400.00</strong></div>
+  <div class="metric"><span>Total prize + bounty</span><strong id="distributable">$2,000.00</strong></div>
+  <div class="metric"><span>Prize pool</span><strong id="prize">$1,200.00</strong></div>
+  <div class="metric gold"><span>Bounty pool</span><strong id="bounty">$800.00</strong></div>
+ </div>
+ <div class="note" id="validation"></div>
+</section>
+
+<section class="card">
+ <h2>Bounty breakdown</h2>
+ <div style="overflow-x:auto">
+ <table>
+  <thead><tr><th>Tier</th><th>Share</th><th>Each bounty</th><th>Qty</th></tr></thead>
+  <tbody id="rows"></tbody>
+  <tfoot><tr class="totalrow"><td>Total</td><td id="pctTotal">100%</td><td id="bountyTotal">$800.00</td><td id="qtyTotal">10</td></tr></tfoot>
+ </table>
+ </div>
+ <div class="note">Matches the spreadsheet logic: tiers 2–10 are rounded to the nearest selected increment; tier 1 receives the remaining bounty-pool balance. Quantity is shown separately and does not multiply the per-bounty amount in the spreadsheet's total formula.</div>
+</section>
+
+<section class="card">
+ <h2>Tools</h2>
+ <div class="actions">
+  <button class="btn primary" id="reset">Reset defaults</button>
+  <button class="btn" id="print">Print / Save PDF</button>
+  <button class="btn" id="share">Share summary</button>
+ </div>
+ <div class="status" id="status" aria-live="polite"></div>
+</section>
+<div class="footer">Deepstack Bounty Calculator · Values are saved on this device</div>
+</main>
+<script>
+const defaults={buyin:120,players:20,reserve:20,rounding:10,prizeShare:60,bountyShare:40};
+const shares=[.35,.20,.12,.09,.07,.05,.03,.03,.03,.03];
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',minimumFractionDigits:2}).format(Number.isFinite(n)?n:0);
+const roundMultiple=(n,m)=>Math.sign(n)*Math.floor(Math.abs(n)/m+0.5)*m;
+function load(){try{const s=JSON.parse(localStorage.getItem('deepstack-settings')||'{}');Object.keys(defaults).forEach(k=>$(k).value=s[k]??defaults[k]);}catch(e){Object.keys(defaults).forEach(k=>$(k).value=defaults[k]);}}
+function calculate(){
+ const v={};Object.keys(defaults).forEach(k=>v[k]=Math.max(0,Number($(k).value)||0));
+ const total=v.buyin*v.players, yearend=v.reserve*v.players, net=(v.buyin-v.reserve)*v.players;
+ const prize=net*v.prizeShare/100, bounty=net*v.bountyShare/100;
+ $('total').textContent=money(total);$('yearend').textContent=money(yearend);$('distributable').textContent=money(total-yearend);$('prize').textContent=money(prize);$('bounty').textContent=money(bounty);
+ const valid=v.prizeShare+v.bountyShare===100 && v.reserve<=v.buyin;
+ $('validation').textContent= v.reserve>v.buyin?'Year-end contribution cannot exceed the buy-in.':(v.prizeShare+v.bountyShare!==100?'Prize and bounty shares should add up to 100%.':'');
+ const old=[...document.querySelectorAll('[data-share]')].map(x=>Number(x.value));
+ const oldQty=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));
+ const tbody=$('rows');tbody.innerHTML='';
+ let sum=0,pct=0,qty=0;
+ for(let i=0;i<10;i++){
+  const share=old[i]??shares[i]*100, quantity=oldQty[i]??1;
+  pct+=share;qty+=quantity;
+  const amount=i===0?bounty-sum:roundMultiple(bounty*share/100,Math.max(1,v.rounding));
+  if(i>0)sum+=amount;
+  const tr=document.createElement('tr');
+  const td1=document.createElement('td');td1.textContent=`${i+1}${i===0?'st':i===1?'nd':i===2?'rd':'th'}`;
+  const td2=document.createElement('td');const si=document.createElement('input');si.className='payout-input pct-input';si.type='number';si.min='0';si.max='100';si.step='.01';si.value=share;si.dataset.share='1';si.setAttribute('aria-label',`Tier ${i+1} percentage`);si.addEventListener('input',()=>{captureAndCalculate()});td2.append(si);td2.append(document.createTextNode('%'));
+  const td3=document.createElement('td');td3.textContent=money(amount);
+  const td4=document.createElement('td');const qi=document.createElement('input');qi.className='payout-input';qi.type='number';qi.min='0';qi.step='1';qi.value=quantity;qi.dataset.qty='1';qi.setAttribute('aria-label',`Tier ${i+1} quantity`);qi.addEventListener('input',()=>{captureAndCalculate()});td4.append(qi);
+  tr.append(td1,td2,td3,td4);tbody.append(tr);
+ }
+ $('pctTotal').textContent=pct.toFixed(2)+'%';$('bountyTotal').textContent=money(bounty);$('qtyTotal').textContent=qty;
+ if(!valid)$('validation').textContent += ( $('validation').textContent?' ':'')+'Check pool settings.';
+ try{localStorage.setItem('deepstack-settings',JSON.stringify(v));localStorage.setItem('deepstack-shares',JSON.stringify([...document.querySelectorAll('[data-share]')].map(x=>Number(x.value))));localStorage.setItem('deepstack-qty',JSON.stringify([...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value))));}catch(e){}
+}
+function captureAndCalculate(){
+ const sharesNow=[...document.querySelectorAll('[data-share]')].map(x=>Number(x.value));
+ const qtyNow=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));
+ localStorage.setItem('deepstack-shares',JSON.stringify(sharesNow));localStorage.setItem('deepstack-qty',JSON.stringify(qtyNow));
+ calculate();
+}
+const originalCalculate=calculate;
+calculate=function(){
+ const s=JSON.parse(localStorage.getItem('deepstack-shares')||'null');
+ const q=JSON.parse(localStorage.getItem('deepstack-qty')||'null');
+ if(s&&s.length===10)window.__shares=s;if(q&&q.length===10)window.__qty=q;
+ const oldShare=window.__shares,oldQty=window.__qty;
+ const origQuery=document.querySelectorAll('[data-share]');
+ if(origQuery.length===10){window.__shares=[...origQuery].map(x=>Number(x.value));window.__qty=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));}
+ const v={};Object.keys(defaults).forEach(k=>v[k]=Math.max(0,Number($(k).value)||0));
+ const total=v.buyin*v.players,yearend=v.reserve*v.players,net=(v.buyin-v.reserve)*v.players,prize=net*v.prizeShare/100,bounty=net*v.bountyShare/100;
+ $('total').textContent=money(total);$('yearend').textContent=money(yearend);$('distributable').textContent=money(total-yearend);$('prize').textContent=money(prize);$('bounty').textContent=money(bounty);
+ $('validation').textContent=v.reserve>v.buyin?'Year-end contribution cannot exceed the buy-in.':(v.prizeShare+v.bountyShare!==100?'Prize and bounty shares should add up to 100%.':'');
+ const tbody=$('rows');tbody.innerHTML='';let sum=0,pct=0,qty=0;
+ for(let i=0;i<10;i++){
+  const share=window.__shares?.[i]??shares[i]*100,quantity=window.__qty?.[i]??1;pct+=share;qty+=quantity;
+  const amount=i===0?bounty-sum:roundMultiple(bounty*share/100,Math.max(1,v.rounding));if(i>0)sum+=amount;
+  const tr=document.createElement('tr'),a=document.createElement('td');a.textContent=`${i+1}${['st','nd','rd'][i]||'th'}`;
+  const b=document.createElement('td'),si=document.createElement('input');si.className='payout-input pct-input';si.type='number';si.min=0;si.max=100;si.step='.01';si.value=share;si.dataset.share='1';si.addEventListener('input',captureAndCalculate);b.append(si,document.createTextNode('%'));
+  const c=document.createElement('td');c.textContent=money(amount);
+  const d=document.createElement('td'),qi=document.createElement('input');qi.className='payout-input';qi.type='number';qi.min=0;qi.step=1;qi.value=quantity;qi.dataset.qty='1';qi.addEventListener('input',captureAndCalculate);d.append(qi);tr.append(a,b,c,d);tbody.append(tr);
+ }
+ $('pctTotal').textContent=pct.toFixed(2)+'%';$('bountyTotal').textContent=money(bounty);$('qtyTotal').textContent=qty;
+ try{localStorage.setItem('deepstack-settings',JSON.stringify(v));localStorage.setItem('deepstack-shares',JSON.stringify(window.__shares));localStorage.setItem('deepstack-qty',JSON.stringify(window.__qty));}catch(e){}
+};
+load();
+const savedShares=JSON.parse(localStorage.getItem('deepstack-shares')||'null'),savedQty=JSON.parse(localStorage.getItem('deepstack-qty')||'null');
+if(savedShares?.length===10)window.__shares=savedShares;if(savedQty?.length===10)window.__qty=savedQty;
+Object.keys(defaults).forEach(k=>$(k).addEventListener('input',()=>{window.__shares=[...document.querySelectorAll('[data-share]')].map(x=>Number(x.value));window.__qty=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));calculate();}));
+$('reset').addEventListener('click',()=>{Object.keys(defaults).forEach(k=>$(k).value=defaults[k]);localStorage.removeItem('deepstack-shares');localStorage.removeItem('deepstack-qty');window.__shares=null;window.__qty=null;calculate();$('status').textContent='Defaults restored.';});
+$('print').addEventListener('click',()=>window.print());
+$('share').addEventListener('click',async()=>{
+ const text=`Deepstack Bounty Calculator\nBuy-in: ${money(Number($('buyin').value))} · Players: ${$('players').value}\nTotal collected: ${$('total').textContent}\nTotal prize + bounty: ${$('distributable').textContent}\nYear-end fund: ${$('yearend').textContent}\nPrize pool: ${$('prize').textContent}\nBounty pool: ${$('bounty').textContent}\nBounty payouts:\n`+[...$('rows').rows].map(r=>`${r.cells[0].textContent}: ${r.cells[2].textContent} each × ${r.cells[3].querySelector('input').value}`).join('\n');
+ try{if(navigator.share)await navigator.share({title:'Deepstack Bounty Calculator',text});else{await navigator.clipboard.writeText(text);$('status').textContent='Summary copied to clipboard.';}}catch(e){}
+});
+calculate();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
