@@ -81,79 +81,55 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;colo
 </main>
 <script>
 const defaults={buyin:120,players:20,reserve:20,rounding:10,prizeShare:60,bountyShare:40};
-const shares=[.35,.20,.12,.09,.07,.05,.03,.03,.03,.03];
+const defaultShares=[35,20,12,9,7,5,3,3,3,3];
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',minimumFractionDigits:2}).format(Number.isFinite(n)?n:0);
 const roundMultiple=(n,m)=>Math.sign(n)*Math.floor(Math.abs(n)/m+0.5)*m;
-function load(){try{const s=JSON.parse(localStorage.getItem('deepstack-settings')||'{}');Object.keys(defaults).forEach(k=>$(k).value=s[k]??defaults[k]);}catch(e){Object.keys(defaults).forEach(k=>$(k).value=defaults[k]);}}
+let tierShares=[...defaultShares],tierQty=Array(10).fill(1);
+function load(){
+ try{
+  const settings=JSON.parse(localStorage.getItem('deepstack-settings')||'{}');
+  Object.keys(defaults).forEach(k=>$(k).value=settings[k]??defaults[k]);
+  const ss=JSON.parse(localStorage.getItem('deepstack-shares')||'null');
+  const qq=JSON.parse(localStorage.getItem('deepstack-qty')||'null');
+  if(Array.isArray(ss)&&ss.length===10)tierShares=ss.map(x=>Number(x)||0);
+  if(Array.isArray(qq)&&qq.length===10)tierQty=qq.map(x=>Number(x)||0);
+ }catch(e){Object.keys(defaults).forEach(k=>$(k).value=defaults[k]);}
+}
 function calculate(){
  const v={};Object.keys(defaults).forEach(k=>v[k]=Math.max(0,Number($(k).value)||0));
- const total=v.buyin*v.players, yearend=v.reserve*v.players, net=(v.buyin-v.reserve)*v.players;
- const prize=net*v.prizeShare/100, bounty=net*v.bountyShare/100;
+ const total=v.buyin*v.players,yearend=v.reserve*v.players,net=(v.buyin-v.reserve)*v.players;
+ const prize=net*v.prizeShare/100,bounty=net*v.bountyShare/100;
  $('total').textContent=money(total);$('yearend').textContent=money(yearend);$('distributable').textContent=money(total-yearend);$('prize').textContent=money(prize);$('bounty').textContent=money(bounty);
- const valid=v.prizeShare+v.bountyShare===100 && v.reserve<=v.buyin;
- $('validation').textContent= v.reserve>v.buyin?'Year-end contribution cannot exceed the buy-in.':(v.prizeShare+v.bountyShare!==100?'Prize and bounty shares should add up to 100%.':'');
- const old=[...document.querySelectorAll('[data-share]')].map(x=>Number(x.value));
- const oldQty=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));
- const tbody=$('rows');tbody.innerHTML='';
- let sum=0,pct=0,qty=0;
+ let message=v.reserve>v.buyin?'Year-end contribution cannot exceed the buy-in.':(v.prizeShare+v.bountyShare!==100?'Prize and bounty shares should add up to 100%.':'');
+ // Match the workbook: calculate and round tiers 2–10 first, then give tier 1 the remainder.
+ const amounts=Array(10).fill(0),increment=Math.max(1,v.rounding);
+ for(let i=1;i<10;i++)amounts[i]=roundMultiple(bounty*tierShares[i]/100,increment);
+ const lowerTierTotal=amounts.slice(1).reduce((a,b)=>a+b,0);
+ amounts[0]=bounty-lowerTierTotal;
+ if(amounts[0]<0)message+=(message?' ':'')+'The other nine tiers exceed the bounty pool; review the percentages or rounding.';
+ const tbody=$('rows');tbody.innerHTML='';let pct=0,qty=0;
  for(let i=0;i<10;i++){
-  const share=old[i]??shares[i]*100, quantity=oldQty[i]??1;
-  pct+=share;qty+=quantity;
-  const amount=i===0?bounty-sum:roundMultiple(bounty*share/100,Math.max(1,v.rounding));
-  if(i>0)sum+=amount;
-  const tr=document.createElement('tr');
-  const td1=document.createElement('td');td1.textContent=`${i+1}${i===0?'st':i===1?'nd':i===2?'rd':'th'}`;
-  const td2=document.createElement('td');const si=document.createElement('input');si.className='payout-input pct-input';si.type='number';si.min='0';si.max='100';si.step='.01';si.value=share;si.dataset.share='1';si.setAttribute('aria-label',`Tier ${i+1} percentage`);si.addEventListener('input',()=>{captureAndCalculate()});td2.append(si);td2.append(document.createTextNode('%'));
-  const td3=document.createElement('td');td3.textContent=money(amount);
-  const td4=document.createElement('td');const qi=document.createElement('input');qi.className='payout-input';qi.type='number';qi.min='0';qi.step='1';qi.value=quantity;qi.dataset.qty='1';qi.setAttribute('aria-label',`Tier ${i+1} quantity`);qi.addEventListener('input',()=>{captureAndCalculate()});td4.append(qi);
-  tr.append(td1,td2,td3,td4);tbody.append(tr);
- }
- $('pctTotal').textContent=pct.toFixed(2)+'%';$('bountyTotal').textContent=money(bounty);$('qtyTotal').textContent=qty;
- if(!valid)$('validation').textContent += ( $('validation').textContent?' ':'')+'Check pool settings.';
- try{localStorage.setItem('deepstack-settings',JSON.stringify(v));localStorage.setItem('deepstack-shares',JSON.stringify([...document.querySelectorAll('[data-share]')].map(x=>Number(x.value))));localStorage.setItem('deepstack-qty',JSON.stringify([...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value))));}catch(e){}
-}
-function captureAndCalculate(){
- const sharesNow=[...document.querySelectorAll('[data-share]')].map(x=>Number(x.value));
- const qtyNow=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));
- localStorage.setItem('deepstack-shares',JSON.stringify(sharesNow));localStorage.setItem('deepstack-qty',JSON.stringify(qtyNow));
- calculate();
-}
-const originalCalculate=calculate;
-calculate=function(){
- const s=JSON.parse(localStorage.getItem('deepstack-shares')||'null');
- const q=JSON.parse(localStorage.getItem('deepstack-qty')||'null');
- if(s&&s.length===10)window.__shares=s;if(q&&q.length===10)window.__qty=q;
- const oldShare=window.__shares,oldQty=window.__qty;
- const origQuery=document.querySelectorAll('[data-share]');
- if(origQuery.length===10){window.__shares=[...origQuery].map(x=>Number(x.value));window.__qty=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));}
- const v={};Object.keys(defaults).forEach(k=>v[k]=Math.max(0,Number($(k).value)||0));
- const total=v.buyin*v.players,yearend=v.reserve*v.players,net=(v.buyin-v.reserve)*v.players,prize=net*v.prizeShare/100,bounty=net*v.bountyShare/100;
- $('total').textContent=money(total);$('yearend').textContent=money(yearend);$('distributable').textContent=money(total-yearend);$('prize').textContent=money(prize);$('bounty').textContent=money(bounty);
- $('validation').textContent=v.reserve>v.buyin?'Year-end contribution cannot exceed the buy-in.':(v.prizeShare+v.bountyShare!==100?'Prize and bounty shares should add up to 100%.':'');
- const tbody=$('rows');tbody.innerHTML='';let sum=0,pct=0,qty=0;
- for(let i=0;i<10;i++){
-  const share=window.__shares?.[i]??shares[i]*100,quantity=window.__qty?.[i]??1;pct+=share;qty+=quantity;
-  const amount=i===0?bounty-sum:roundMultiple(bounty*share/100,Math.max(1,v.rounding));if(i>0)sum+=amount;
+  pct+=tierShares[i];qty+=tierQty[i];
   const tr=document.createElement('tr'),a=document.createElement('td');a.textContent=`${i+1}${['st','nd','rd'][i]||'th'}`;
-  const b=document.createElement('td'),si=document.createElement('input');si.className='payout-input pct-input';si.type='number';si.min=0;si.max=100;si.step='.01';si.value=share;si.dataset.share='1';si.addEventListener('input',captureAndCalculate);b.append(si,document.createTextNode('%'));
-  const c=document.createElement('td');c.textContent=money(amount);
-  const d=document.createElement('td'),qi=document.createElement('input');qi.className='payout-input';qi.type='number';qi.min=0;qi.step=1;qi.value=quantity;qi.dataset.qty='1';qi.addEventListener('input',captureAndCalculate);d.append(qi);tr.append(a,b,c,d);tbody.append(tr);
+  const b=document.createElement('td'),si=document.createElement('input');si.className='payout-input pct-input';si.type='number';si.min='0';si.max='100';si.step='.01';si.value=tierShares[i];si.dataset.share='1';si.setAttribute('aria-label',`Tier ${i+1} percentage`);si.addEventListener('input',()=>{tierShares[i]=Math.max(0,Number(si.value)||0);save();calculate();});b.append(si,document.createTextNode('%'));
+  const c=document.createElement('td');c.textContent=money(amounts[i]);
+  const d=document.createElement('td'),qi=document.createElement('input');qi.className='payout-input';qi.type='number';qi.min='0';qi.step='1';qi.value=tierQty[i];qi.dataset.qty='1';qi.setAttribute('aria-label',`Tier ${i+1} quantity`);qi.addEventListener('input',()=>{tierQty[i]=Math.max(0,Number(qi.value)||0);save();$('qtyTotal').textContent=tierQty.reduce((a,b)=>a+b,0);});d.append(qi);
+  tr.append(a,b,c,d);tbody.append(tr);
  }
- $('pctTotal').textContent=pct.toFixed(2)+'%';$('bountyTotal').textContent=money(bounty);$('qtyTotal').textContent=qty;
- try{localStorage.setItem('deepstack-settings',JSON.stringify(v));localStorage.setItem('deepstack-shares',JSON.stringify(window.__shares));localStorage.setItem('deepstack-qty',JSON.stringify(window.__qty));}catch(e){}
-};
+ $('pctTotal').textContent=pct.toFixed(2)+'%';$('bountyTotal').textContent=money(bounty);$('qtyTotal').textContent=qty;$('validation').textContent=message;
+ save();
+}
+function save(){try{const v={};Object.keys(defaults).forEach(k=>v[k]=Number($(k).value)||0);localStorage.setItem('deepstack-settings',JSON.stringify(v));localStorage.setItem('deepstack-shares',JSON.stringify(tierShares));localStorage.setItem('deepstack-qty',JSON.stringify(tierQty));}catch(e){}}
 load();
-const savedShares=JSON.parse(localStorage.getItem('deepstack-shares')||'null'),savedQty=JSON.parse(localStorage.getItem('deepstack-qty')||'null');
-if(savedShares?.length===10)window.__shares=savedShares;if(savedQty?.length===10)window.__qty=savedQty;
-Object.keys(defaults).forEach(k=>$(k).addEventListener('input',()=>{window.__shares=[...document.querySelectorAll('[data-share]')].map(x=>Number(x.value));window.__qty=[...document.querySelectorAll('[data-qty]')].map(x=>Number(x.value));calculate();}));
-$('reset').addEventListener('click',()=>{Object.keys(defaults).forEach(k=>$(k).value=defaults[k]);localStorage.removeItem('deepstack-shares');localStorage.removeItem('deepstack-qty');window.__shares=null;window.__qty=null;calculate();$('status').textContent='Defaults restored.';});
+Object.keys(defaults).forEach(k=>$(k).addEventListener('input',calculate));
+$('reset').addEventListener('click',()=>{Object.keys(defaults).forEach(k=>$(k).value=defaults[k]);tierShares=[...defaultShares];tierQty=Array(10).fill(1);calculate();$('status').textContent='Defaults restored.';});
 $('print').addEventListener('click',()=>window.print());
 $('share').addEventListener('click',async()=>{
  const text=`Deepstack Bounty Calculator\nBuy-in: ${money(Number($('buyin').value))} · Players: ${$('players').value}\nTotal collected: ${$('total').textContent}\nTotal prize + bounty: ${$('distributable').textContent}\nYear-end fund: ${$('yearend').textContent}\nPrize pool: ${$('prize').textContent}\nBounty pool: ${$('bounty').textContent}\nBounty payouts:\n`+[...$('rows').rows].map(r=>`${r.cells[0].textContent}: ${r.cells[2].textContent} each × ${r.cells[3].querySelector('input').value}`).join('\n');
  try{if(navigator.share)await navigator.share({title:'Deepstack Bounty Calculator',text});else{await navigator.clipboard.writeText(text);$('status').textContent='Summary copied to clipboard.';}}catch(e){}
 });
 calculate();
-if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body></html>
